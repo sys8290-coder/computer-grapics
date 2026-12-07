@@ -1,1 +1,105 @@
-file:///C:/Users/user/Downloads/%EC%BB%B4%ED%93%A8%ED%84%B0%20%EA%B7%B8%EB%9E%98%ED%94%BD%EC%8A%A4%EA%B3%BC%EC%A0%9C%20WebGL%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8.htmlfile:///C:/Users/user/Downloads/%EC%BB%B4%ED%93%A8%ED%84%B0%20%EA%B7%B8%EB%9E%98%ED%94%BD%EC%8A%A4%EA%B3%BC%EC%A0%9C%20WebGL%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8.html
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>초간단 WebGL 비행기 슈팅게임</title>
+<style>
+  body { margin:0; background:#e9edf5; font-family:Arial,sans-serif; text-align:center; }
+  h2 { margin:22px 0 8px; }
+  canvas { width:min(90vw,400px); height:auto; background:#102342; border:2px solid #334766; border-radius:6px; }
+  p { color:#27364f; }
+</style>
+</head>
+<body>
+<h2>비행기 슈팅게임</h2>
+<p>점수: <strong id="score">0</strong></p>
+<canvas id="game" width="400" height="500"></canvas>
+<p>← → : 이동 &nbsp; | &nbsp; Space : 발사</p>
+<script>
+const gl = document.getElementById('game').getContext('webgl');
+if (!gl) alert('WebGL을 지원하는 브라우저가 필요합니다.');
+else {
+  // 1. WebGL에 필요한 최소한의 셰이더 설정
+  const vertex = `attribute vec2 position;
+    void main() { gl_Position = vec4(position, 0.0, 1.0); }`;
+  const fragment = `precision mediump float;
+    uniform vec4 color;
+    void main() { gl_FragColor = color; }`;
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source); gl.compileShader(s);
+    return s;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
+  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+  gl.linkProgram(program); gl.useProgram(program);
+  const position = gl.getAttribLocation(program, 'position');
+  const color = gl.getUniformLocation(program, 'color');
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  // 원하는 점 세 개(삼각형) 또는 여섯 개(사각형)를 그린다.
+  function draw(points, r, g, b) {
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STREAM_DRAW);
+    gl.uniform4f(color, r, g, b, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, points.length / 2);
+  }
+  function square(x, y, w, h, r, g, b) {
+    draw([x-w,y-h, x+w,y-h, x-w,y+h,
+          x-w,y+h, x+w,y-h, x+w,y+h], r,g,b);
+  }
+
+  // 2. 플레이어, 총알, 적의 위치
+  let playerX = 0, bulletX = 0, bulletY = -2;
+  let enemyX = 0, enemyY = 0.9, score = 0;
+  const keys = {};
+  document.addEventListener('keydown', e => {
+    if (['ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+    keys[e.code] = true;
+    if (e.code === 'Space' && bulletY < -1) {
+      bulletX = playerX; bulletY = -0.67;
+    }
+  });
+  document.addEventListener('keyup', e => keys[e.code] = false);
+  function newEnemy() {
+    enemyX = Math.random() * 1.65 - 0.825;
+    enemyY = 1.05;
+  }
+
+  // 3. 매 프레임 움직임과 충돌을 계산한다.
+  let last = 0;
+  function update(time) {
+    const dt = Math.min((time-last)/1000, 0.04);
+    last = time;
+    if (keys.ArrowLeft) playerX -= dt * 1.4;
+    if (keys.ArrowRight) playerX += dt * 1.4;
+    playerX = Math.max(-0.87, Math.min(0.87, playerX));
+    if (bulletY > -1) bulletY += dt * 1.8;
+    if (bulletY > 1.1) bulletY = -2;
+    enemyY -= dt * 0.45;
+    if (enemyY < -1.1) newEnemy();
+    if (bulletY > -1 &&
+        Math.abs(bulletX-enemyX) < 0.13 &&
+        Math.abs(bulletY-enemyY) < 0.12) {
+      score += 10;
+      document.getElementById('score').textContent = score;
+      bulletY = -2; newEnemy();
+    }
+
+    // 4. WebGL로 화면에 도형 출력
+    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+    gl.clearColor(0.05, 0.13, 0.25, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    draw([playerX,-0.68, playerX-0.12,-0.9, playerX+0.12,-0.9], 0.25,0.8,1);
+    square(enemyX, enemyY, 0.10, 0.09, 1,0.3,0.35);
+    if (bulletY > -1) square(bulletX, bulletY, 0.018, 0.05, 1,0.9,0.25);
+    requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+</script>
+</body>
+</html>
